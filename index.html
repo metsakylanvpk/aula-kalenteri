@@ -2,7 +2,7 @@
 <html lang="fi">
 <head>
 <meta charset="UTF-8" />
-<title>Aulan näyttö – Tapahtumat • Sää • Tilannehuone</title>
+<title>Aulan näyttö – Tapahtumat • Sää • Tilannehuone • Kaluston tilanne</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <style>
   :root{
@@ -131,6 +131,15 @@
     .forecast{grid-template-columns:repeat(3,1fr)}
     .wx-grid{height:auto; max-width:none}
   }
+  /* ======= KALUSTON TILANNE ======= */
+  .fleet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:1600px;margin:0 auto}
+  .fleet-card{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);padding:16px 20px}
+  .fleet-card h2{margin:0 0 12px;color:var(--accent);font-size:clamp(1.3rem,2.4vw,2rem)}
+  .fleet-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e9eef3;font-size:clamp(1rem,1.6vw,1.35rem)}
+  .fleet-row strong{text-align:right;white-space:nowrap}
+  .fleet-fault{color:#b42318}.fleet-clear{color:#18743b}
+  #fleet-status{text-align:center;margin:14px 0;color:#475569;font-size:1rem}
+  @media(max-width:600px){.fleet-grid{grid-template-columns:1fr}.fleet-card{padding:12px}}
 </style>
 </head>
 <body>
@@ -190,17 +199,26 @@
       </div>
     </div>
   </section>
+  <!-- 4) KALUSTON TILANNE -->
+  <section class="slide fleet" id="slide-fleet" aria-label="Kaluston tilanne">
+    <div class="slide-header">Kaluston tilanne</div>
+    <div class="slide-body">
+      <div id="fleet-grid" class="fleet-grid"></div>
+      <div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
+    </div>
+  </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/ical.js@1.4.0/build/ical.min.js"></script>
 <script>
 /* ===================== YLEISET ===================== */
 const PROXY  = 'https://vpk.mijuze1.workers.dev/?url=';
-const SLIDES = ['slide-events','slide-wx','slide-tilanne'];
+const SLIDES = ['slide-events','slide-wx','slide-tilanne','slide-fleet'];
 const SLIDE_DURATIONS = {
-  'slide-events': 20000,   // 30 s
-  'slide-wx': 5000,       // 20 s
-  'slide-tilanne': 10000   // 30 s
+  'slide-events': 30000,   // 30 s
+  'slide-wx': 5000,       // 5 s
+  'slide-tilanne': 10000,  // 10 s
+  'slide-fleet': 15000    // 15 s
 };
 
 let slideIndex = 0;
@@ -781,6 +799,60 @@ async function loadTilannehuone(){
     box.innerHTML = '<div class="th-item"><div class="th-title">Hälytyksiä ei voitu hakea</div></div>';
   }
 }
+
+/* ===================== KALUSTON TILANNE ===================== */
+const FLEET_API = 'https://script.google.com/macros/s/AKfycbyvF1z9D8cJ0XcJmhpvIiItz_9TfwPp9Csxo9LEfVJYNP9VOS-Y1aPnLZu1TagDxhx1/exec';
+const FLEET_UNITS = ['KU471','KU473','KU477','TUKIOSASTO'];
+let fleetBusy = false;
+function fleetDate(value){
+  if(value == null || value === '') return '–';
+  if(typeof value !== 'string') return '–';
+  if(/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(value)) return value;
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? '–' : d.toLocaleDateString('fi-FI',{timeZone:'Europe/Helsinki'});
+}
+function renderFleet(units){
+  const grid = document.getElementById('fleet-grid');
+  grid.replaceChildren();
+  FLEET_UNITS.forEach(id=>{
+    const u = units.find(x=>x && x.unit===id) || {};
+    const card = document.createElement('article'); card.className='fleet-card';
+    const h = document.createElement('h2'); h.textContent=id; card.appendChild(h);
+    const faults = Number.isInteger(u.openFaults) && u.openFaults>=0 ? u.openFaults : null;
+    const rows = [
+      ['Viimeisin kalustotarkastus',fleetDate(u.lastInspection),''],
+      ['Avoimet viat',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
+      ['Seuraava katsastus',id==='TUKIOSASTO'?'Ei sovellu':fleetDate(u.nextInspection),'']
+    ];
+    rows.forEach(([label,value,cls])=>{
+      const row=document.createElement('div'); row.className='fleet-row';
+      const l=document.createElement('span'); l.textContent=label;
+      const v=document.createElement('strong'); v.textContent=value; v.className=cls;
+      row.append(l,v); card.appendChild(row);
+    });
+    grid.appendChild(card);
+  });
+}
+async function loadFleet(){
+  if(fleetBusy) return;
+  fleetBusy=true;
+  const status=document.getElementById('fleet-status');
+  try{
+    const r=await fetchWithTimeout(FLEET_API+'?_='+Date.now(),20000);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    if(data.ok!==true || !Array.isArray(data.units)) throw new Error('Virheellinen vastaus');
+    renderFleet(data.units);
+    status.textContent='Päivitetty klo '+new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Helsinki'});
+  }catch(e){
+    renderFleet([]);
+    status.textContent='Yhteysvirhe – kalustotietoja ei voitu hakea';
+    console.error('Kalustotiedot:',e);
+  }finally{fleetBusy=false;}
+}
+renderFleet([]);
+loadFleet();
+setInterval(loadFleet,60*1000);
 
 /* ===================== INIT ===================== */
 async function init(){
