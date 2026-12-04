@@ -143,7 +143,7 @@
   @media(max-width:600px){.fleet-grid{grid-template-columns:1fr}.fleet-card{padding:12px}}
 
 .fleet-age-clear{background:#e2f5e8;color:#145c35}.fleet-age-soon{background:#fff3b5;color:#715900}.fleet-age-expired{background:#ffe2e2;color:#a10f17}.fleet-age-unknown{background:#eef2f4;color:#475569}.fleet-row strong[class^="fleet-age"]{padding:3px 7px;border-radius:5px}
-#fleet-alerts{max-width:1600px;margin:10px auto 0}#fleet-alerts h3{font-size:1.05rem;margin:5px 0}.fleet-alert{display:grid;grid-template-columns:110px 1.4fr 1fr 180px;gap:8px;align-items:center;padding:6px 9px;background:white;border-left:7px solid #f2c300;border-bottom:1px solid #ddd;font-size:1rem}.fleet-alert.expired{border-left-color:#b5121b}.fleet-alert.issue{border-left-color:#7b1fa2;background:#fbf2ff}.fleet-alert strong{color:#715900;text-align:right}.fleet-alert.expired strong{color:#a10f17}.fleet-alert.issue strong{color:#6a168b}#slide-fleet .slide-body{overflow:auto}.fleet-alert-unit{background:#202b34;color:white;padding:4px 9px;font-weight:bold}#fleet-alert-page{font-size:.85rem;color:#475569}
+#fleet-alerts{max-width:1600px;margin:10px auto 0}#fleet-alerts h3{font-size:1.2rem;margin:5px 0}.fleet-alert{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(180px,.65fr);gap:8px;align-items:center;padding:6px 9px;background:white;border-left:7px solid #f2c300;border-bottom:1px solid #ddd;font-size:1.15rem}.fleet-alert.expired{border-left-color:#b5121b}.fleet-alert.issue{border-left-color:#7b1fa2;background:#fbf2ff}.fleet-alert strong{color:#715900;text-align:right}.fleet-alert.expired strong{color:#a10f17}.fleet-alert.issue strong{color:#6a168b}#slide-fleet .slide-body{overflow:auto}.fleet-alert-unit{background:#202b34;color:white;padding:4px 9px;font-weight:bold}#fleet-alert-page{font-size:.85rem;color:#475569}
 @media(max-width:600px){.fleet-alert{grid-template-columns:1fr 1fr}.fleet-alert strong{text-align:left}}
 </style>
 </head>
@@ -244,7 +244,7 @@ setInterval(tickClock, 1000);
 tickClock();
 
 function showSlide(i){
-  if(SLIDES[i]==='slide-fleet' && fleetAlerts.length>2){fleetPage++;renderFleetAlerts();}
+  if(SLIDES[i]==='slide-fleet'){if(fleetShown)fleetPage++;fleetShown=true;renderFleetAlerts();}
   SLIDES.forEach((id,idx)=>{
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', idx===i);
@@ -820,8 +820,34 @@ function fleetDate(value){
 }
 function fleetDays(date,today){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return NaN;return Math.round((Date.parse(date)-Date.parse(today))/86400000);}
 function fleetAge(date,today,mot){const d=fleetDays(date,today);return 'fleet-age-'+(!Number.isFinite(d)?'unknown':mot?(d<0?'expired':d<=30?'soon':'clear'):(d>0?'unknown':-d<=30?'clear':-d<=40?'soon':'expired'));}
-let fleetAlerts=[],fleetPage=0;
-function renderFleetAlerts(){const list=document.getElementById('fleet-alert-list'),page=document.getElementById('fleet-alert-page');list.replaceChildren();const size=2,total=Math.max(1,Math.ceil(fleetAlerts.length/size));fleetPage%=total;let prev='';fleetAlerts.slice(fleetPage*size,(fleetPage+1)*size).forEach(a=>{if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);prev=a.unit;}const row=document.createElement('div');row.className='fleet-alert '+(['issue','expired','soon'].includes(a.kind)?a.kind:'soon');[a.unit,a.section+' · '+a.item,a.kind==='issue'?'Kaluston puute tai vika':a.product+' · määrä '+a.qty,a.kind==='issue'?'RIKKI / PUUTTUU':a.days<0?'Vanhentunut '+(-a.days)+' vrk sitten':a.days===0?'Vanhenee tänään':a.days+' vrk jäljellä'].forEach((v,i)=>{const el=document.createElement(i===3?'strong':'span');el.textContent=v;row.appendChild(el);});list.appendChild(row);});page.textContent=fleetAlerts.length?('Ilmoitukset '+(fleetPage+1)+' / '+total):'Ei avoimia ilmoituksia';}
+let fleetAlerts=[],fleetPage=0,fleetShown=false;
+function renderFleetAlerts(){
+  const list=document.getElementById('fleet-alert-list'),page=document.getElementById('fleet-alert-page');
+  const body=document.querySelector('#slide-fleet .slide-body');
+  const status=document.getElementById('fleet-status');
+  const priority={issue:0,expired:1,soon:2};
+  const sorted=fleetAlerts.slice().sort((a,b)=>(priority[a.kind]??3)-(priority[b.kind]??3)||String(a.unit).localeCompare(String(b.unit),'fi')||(a.days??0)-(b.days??0));
+  function append(a,prev){
+    if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);}
+    const row=document.createElement('div');row.className='fleet-alert '+(['issue','expired','soon'].includes(a.kind)?a.kind:'soon');
+    [a.section+' · '+a.item,a.kind==='issue'?'Kaluston puute tai vika':a.product+' · määrä '+a.qty,a.kind==='issue'?'RIKKI / PUUTTUU':a.days<0?'Vanhentunut '+(-a.days)+' vrk sitten':a.days===0?'Vanhenee tänään':a.days+' vrk jäljellä'].forEach((v,i)=>{const el=document.createElement(i===2?'strong':'span');el.textContent=v;row.appendChild(el);});list.appendChild(row);
+  }
+  list.replaceChildren();page.textContent='Ilmoitussivu 1 / 1';
+  if(!sorted.length){page.textContent='Ei avoimia ilmoituksia';fleetPage=0;return;}
+  const pages=[];let current=[],prev='';
+  for(const a of sorted){
+    const count=list.children.length;append(a,prev);
+    if(current.length && body.scrollHeight>body.clientHeight){
+      while(list.children.length>count)list.lastElementChild.remove();
+      pages.push(current);current=[];list.replaceChildren();prev='';append(a,prev);
+    }
+    current.push(a);prev=a.unit;
+  }
+  if(current.length)pages.push(current);
+  fleetPage%=pages.length;list.replaceChildren();prev='';
+  for(const a of pages[fleetPage]){append(a,prev);prev=a.unit;}
+  page.textContent=pages.length>1?'Ilmoitussivu '+(fleetPage+1)+' / '+pages.length:'';
+}
 function renderFleet(units,today){
   const grid = document.getElementById('fleet-grid');
   grid.replaceChildren();
@@ -835,6 +861,7 @@ function renderFleet(units,today){
       ['Avoimet viat',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
       ['Seuraava katsastus',(u.type==='group'||id==='TUKIOSASTO')?'Ei sovellu':fleetDate(u.nextInspection),(u.type==='group'||id==='TUKIOSASTO')?'':fleetAge(u.nextInspection,today,true)]
     ];
+    if(u.type==='group'||id==='TUKIOSASTO') rows.pop();
     rows.forEach(([label,value,cls])=>{
       const row=document.createElement('div'); row.className='fleet-row';
       const l=document.createElement('span'); l.textContent=label;
