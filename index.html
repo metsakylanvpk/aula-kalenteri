@@ -140,6 +140,10 @@
   .fleet-fault{color:#b42318}.fleet-clear{color:#18743b}
   #fleet-status{text-align:center;margin:14px 0;color:#475569;font-size:1rem}
   @media(max-width:600px){.fleet-grid{grid-template-columns:1fr}.fleet-card{padding:12px}}
+
+.fleet-age-clear{background:#e2f5e8;color:#145c35}.fleet-age-soon{background:#fff3b5;color:#715900}.fleet-age-expired{background:#ffe2e2;color:#a10f17}.fleet-age-unknown{background:#eef2f4;color:#475569}.fleet-row strong[class^="fleet-age"]{padding:3px 7px;border-radius:5px}
+#fleet-alerts{max-width:1600px;margin:10px auto 0}#fleet-alerts h3{font-size:1.05rem;margin:5px 0}.fleet-alert{display:grid;grid-template-columns:110px 1.4fr 1fr 180px;gap:8px;align-items:center;padding:6px 9px;background:white;border-left:7px solid #f2c300;border-bottom:1px solid #ddd;font-size:1rem}.fleet-alert.expired{border-left-color:#b5121b}.fleet-alert.issue{border-left-color:#7b1fa2;background:#fbf2ff}.fleet-alert strong{color:#715900;text-align:right}.fleet-alert.expired strong{color:#a10f17}.fleet-alert.issue strong{color:#6a168b}#slide-fleet .slide-body{overflow:auto}.fleet-alert-unit{background:#202b34;color:white;padding:4px 9px;font-weight:bold}#fleet-alert-page{font-size:.85rem;color:#475569}
+@media(max-width:600px){.fleet-alert{grid-template-columns:1fr 1fr}.fleet-alert strong{text-align:left}}
 </style>
 </head>
 <body>
@@ -204,7 +208,7 @@
     <div class="slide-header">Kaluston tilanne</div>
     <div class="slide-body">
       <div id="fleet-grid" class="fleet-grid"></div>
-      <div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
+      <div id="fleet-alerts"><h3>Kaikkien yksiköiden vanhenevat tuotteet ja rikki/puuttuu-ilmoitukset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
     </div>
   </section>
 </div>
@@ -238,6 +242,7 @@ setInterval(tickClock, 1000);
 tickClock();
 
 function showSlide(i){
+  if(SLIDES[i]==='slide-fleet' && fleetAlerts.length>2){fleetPage++;renderFleetAlerts();}
   SLIDES.forEach((id,idx)=>{
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active', idx===i);
@@ -811,18 +816,22 @@ function fleetDate(value){
   const d = new Date(value);
   return isNaN(d.getTime()) ? '–' : d.toLocaleDateString('fi-FI',{timeZone:'Europe/Helsinki'});
 }
-function renderFleet(units){
+function fleetDays(date,today){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return NaN;return Math.round((Date.parse(date)-Date.parse(today))/86400000);}
+function fleetAge(date,today,mot){const d=fleetDays(date,today);return 'fleet-age-'+(!Number.isFinite(d)?'unknown':mot?(d<0?'expired':d<=30?'soon':'clear'):(d>0?'unknown':-d<=30?'clear':-d<=40?'soon':'expired'));}
+let fleetAlerts=[],fleetPage=0;
+function renderFleetAlerts(){const list=document.getElementById('fleet-alert-list'),page=document.getElementById('fleet-alert-page');list.replaceChildren();const size=2,total=Math.max(1,Math.ceil(fleetAlerts.length/size));fleetPage%=total;let prev='';fleetAlerts.slice(fleetPage*size,(fleetPage+1)*size).forEach(a=>{if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);prev=a.unit;}const row=document.createElement('div');row.className='fleet-alert '+(['issue','expired','soon'].includes(a.kind)?a.kind:'soon');[a.unit,a.section+' · '+a.item,a.kind==='issue'?'Kaluston puute tai vika':a.product+' · määrä '+a.qty,a.kind==='issue'?'RIKKI / PUUTTUU':a.days<0?'Vanhentunut '+(-a.days)+' vrk sitten':a.days===0?'Vanhenee tänään':a.days+' vrk jäljellä'].forEach((v,i)=>{const el=document.createElement(i===3?'strong':'span');el.textContent=v;row.appendChild(el);});list.appendChild(row);});page.textContent=fleetAlerts.length?('Ilmoitukset '+(fleetPage+1)+' / '+total):'Ei avoimia ilmoituksia';}
+function renderFleet(units,today){
   const grid = document.getElementById('fleet-grid');
   grid.replaceChildren();
-  FLEET_UNITS.forEach(id=>{
+  (units.length?units.map(u=>u.unit):FLEET_UNITS).forEach(id=>{
     const u = units.find(x=>x && x.unit===id) || {};
     const card = document.createElement('article'); card.className='fleet-card';
     const h = document.createElement('h2'); h.textContent=id; card.appendChild(h);
     const faults = Number.isInteger(u.openFaults) && u.openFaults>=0 ? u.openFaults : null;
     const rows = [
-      ['Viimeisin kalustotarkastus',fleetDate(u.lastInspection),''],
+      ['Viimeisin kalustotarkastus',fleetDate(u.lastInspection),fleetAge(u.lastInspection,today,false)],
       ['Avoimet viat',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
-      ['Seuraava katsastus',id==='TUKIOSASTO'?'Ei sovellu':fleetDate(u.nextInspection),'']
+      ['Seuraava katsastus',(u.type==='group'||id==='TUKIOSASTO')?'Ei sovellu':fleetDate(u.nextInspection),(u.type==='group'||id==='TUKIOSASTO')?'':fleetAge(u.nextInspection,today,true)]
     ];
     rows.forEach(([label,value,cls])=>{
       const row=document.createElement('div'); row.className='fleet-row';
@@ -842,10 +851,12 @@ async function loadFleet(){
     if(!r.ok) throw new Error('HTTP '+r.status);
     const data=await r.json();
     if(data.ok!==true || !Array.isArray(data.units)) throw new Error('Virheellinen vastaus');
-    renderFleet(data.units);
+    renderFleet(data.units,data.today);
+    fleetAlerts=Array.isArray(data.alerts)?data.alerts:[];renderFleetAlerts();if(!Array.isArray(data.alerts))document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
     status.textContent='Päivitetty klo '+new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Helsinki'});
   }catch(e){
     renderFleet([]);
+    fleetAlerts=[];renderFleetAlerts();document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
     status.textContent='Yhteysvirhe – kalustotietoja ei voitu hakea';
     console.error('Kalustotiedot:',e);
   }finally{fleetBusy=false;}
