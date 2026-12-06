@@ -145,6 +145,17 @@
 .fleet-age-clear{background:#e2f5e8;color:#145c35}.fleet-age-soon{background:#fff3b5;color:#715900}.fleet-age-expired{background:#ffe2e2;color:#a10f17}.fleet-age-unknown{background:#eef2f4;color:#475569}.fleet-row strong[class^="fleet-age"]{padding:3px 7px;border-radius:5px}
 #fleet-alerts{max-width:1600px;margin:10px auto 0}#fleet-alerts h3{font-size:1.2rem;margin:5px 0}.fleet-alert{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(180px,.65fr);gap:8px;align-items:center;padding:6px 9px;background:white;border-left:7px solid #f2c300;border-bottom:1px solid #ddd;font-size:1.15rem}.fleet-alert.expired{border-left-color:#b5121b}.fleet-alert.issue{border-left-color:#7b1fa2;background:#fbf2ff}.fleet-alert strong{color:#715900;text-align:right}.fleet-alert.expired strong{color:#a10f17}.fleet-alert.issue strong{color:#6a168b}#slide-fleet .slide-body{overflow:auto}.fleet-alert-unit{background:#202b34;color:white;padding:4px 9px;font-weight:bold}#fleet-alert-page{font-size:.85rem;color:#475569}
 @media(max-width:600px){.fleet-alert{grid-template-columns:1fr 1fr}.fleet-alert strong{text-align:left}}
+
+/* TESTI 28: compact fleet cards, no change to other slides */
+#slide-fleet .fleet-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:none}
+#slide-fleet .fleet-card{padding:10px 12px}
+#slide-fleet .fleet-card h2{margin:0 0 6px;font-size:1.55rem}
+#slide-fleet .fleet-row{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:4px 0;font-size:1rem}
+#slide-fleet .fleet-row strong{justify-self:end;text-align:right}
+#slide-fleet #fleet-alerts{max-width:none;margin-top:8px}
+#slide-fleet #fleet-status{margin:8px 0 0}
+@media(max-width:850px){#slide-fleet .fleet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#slide-fleet .fleet-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -855,10 +866,10 @@ function renderFleet(units,today){
     const u = units.find(x=>x && x.unit===id) || {};
     const card = document.createElement('article'); card.className='fleet-card';
     const h = document.createElement('h2'); h.textContent=id; card.appendChild(h);
-    const faults = Number.isInteger(u.openFaults) && u.openFaults>=0 ? u.openFaults : null;
+    const faults = Number.isInteger(u.openFaults) && u.openFaults>=0 ? u.openFaults + fleetAlerts.filter(a=>a.unit===id && a.kind==='expired').length : null;
     const rows = [
       ['Viimeisin kalustotarkastus',fleetDate(u.lastInspection),fleetAge(u.lastInspection,today,false)],
-      ['Avoimet viat',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
+      ['Viat / puutteet',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
       ['Seuraava katsastus',(u.type==='group'||id==='TUKIOSASTO')?'Ei sovellu':fleetDate(u.nextInspection),(u.type==='group'||id==='TUKIOSASTO')?'':fleetAge(u.nextInspection,today,true)]
     ];
     if(u.type==='group'||id==='TUKIOSASTO') rows.pop();
@@ -880,12 +891,11 @@ async function loadFleet(){
     if(!r.ok) throw new Error('HTTP '+r.status);
     const data=await r.json();
     if(data.ok!==true || !Array.isArray(data.units)) throw new Error('Virheellinen vastaus');
-    renderFleet(data.units,data.today);
-    fleetAlerts=Array.isArray(data.alerts)?data.alerts:[];renderFleetAlerts();if(!Array.isArray(data.alerts))document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
+    fleetAlerts=Array.isArray(data.alerts)?data.alerts:[];
+    renderFleet(data.units,data.today);renderFleetAlerts();if(!Array.isArray(data.alerts))document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
     status.textContent='Päivitetty klo '+new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Helsinki'});
   }catch(e){
-    renderFleet([]);
-    fleetAlerts=[];renderFleetAlerts();document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
+    fleetAlerts=[];renderFleet([]);renderFleetAlerts();document.getElementById("fleet-alert-page").textContent="Ilmoitustietoja ei saatavilla";
     status.textContent='Yhteysvirhe – kalustotietoja ei voitu hakea';
     console.error('Kalustotiedot:',e);
   }finally{fleetBusy=false;}
