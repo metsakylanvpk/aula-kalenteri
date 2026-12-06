@@ -221,7 +221,7 @@
     <div style="text-align:center;background:#fff3b5;color:#795600;font-weight:700;padding:4px 8px;">TESTITIEDOT – ei tuotannon kalustotilanne</div>
     <div class="slide-body">
       <div id="fleet-grid" class="fleet-grid"></div>
-      <div id="fleet-alerts"><h3>Kaikkien yksiköiden vanhenevat tuotteet ja rikki/puuttuu-ilmoitukset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
+      <div id="fleet-alerts"><h3>Kaikkien yksiköiden viat, puutteet ja varastohälytykset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
     </div>
   </section>
 </div>
@@ -232,7 +232,7 @@
 const PROXY  = 'https://vpk.mijuze1.workers.dev/?url=';
 const SLIDES = ['slide-events','slide-wx','slide-tilanne','slide-fleet'];
 const SLIDE_DURATIONS = {
-   'slide-events': 40000,   // 40 s
+  'slide-events': 40000,   // 40 s
   'slide-wx': 5000,       // 5 s
   'slide-tilanne': 5000,  // 5 s
   'slide-fleet': 40000    // 40 s
@@ -836,12 +836,15 @@ function renderFleetAlerts(){
   const list=document.getElementById('fleet-alert-list'),page=document.getElementById('fleet-alert-page');
   const body=document.querySelector('#slide-fleet .slide-body');
   const status=document.getElementById('fleet-status');
-  const priority={issue:0,expired:1,soon:2};
+  const priority={issue:0,expired:1,stockout:1,stocklow:2,soon:2};
   const sorted=fleetAlerts.slice().sort((a,b)=>(priority[a.kind]??3)-(priority[b.kind]??3)||String(a.unit).localeCompare(String(b.unit),'fi')||(a.days??0)-(b.days??0));
   function append(a,prev){
     if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);}
-    const row=document.createElement('div');row.className='fleet-alert '+(['issue','expired','soon'].includes(a.kind)?a.kind:'soon');
-    [a.section+' · '+a.item,a.kind==='issue'?'Kaluston puute tai vika':a.product+' · määrä '+a.qty,a.kind==='issue'?'RIKKI / PUUTTUU':a.days<0?'Vanhentunut '+(-a.days)+' vrk sitten':a.days===0?'Vanhenee tänään':a.days+' vrk jäljellä'].forEach((v,i)=>{const el=document.createElement(i===2?'strong':'span');el.textContent=v;row.appendChild(el);});list.appendChild(row);
+    const row=document.createElement('div');row.className='fleet-alert '+(a.kind==='stockout'?'expired':a.kind==='stocklow'?'soon':['issue','expired','soon'].includes(a.kind)?a.kind:'soon');
+    const expiryText=a.expiry?' · '+fleetDate(a.expiry):'';
+    const dateStatus=a.days<0?'Vanhentunut '+(-a.days)+' vrk sitten':a.days===0?'Vanhenee tänään':a.days+' vrk jäljellä';
+    const stockStatus=a.kind==='stockout'?'Loppunut':(a.low?'Saldo vähissä':'')+(a.expiry?(a.low?' · ':'')+dateStatus:'');
+    [a.section+' · '+a.item,a.stock?'Saldo '+a.qty+' '+(a.measure||'')+expiryText:a.kind==='issue'?'Kaluston puute tai vika':a.product+' · määrä '+a.qty+expiryText,a.stock?stockStatus:a.kind==='issue'?'RIKKI / PUUTTUU':dateStatus].forEach((v,i)=>{const el=document.createElement(i===2?'strong':'span');el.textContent=v;row.appendChild(el);});list.appendChild(row);
   }
   list.replaceChildren();page.textContent='Ilmoitussivu 1 / 1';
   if(!sorted.length){page.textContent='Ei avoimia ilmoituksia';fleetPage=0;return;}
@@ -866,7 +869,8 @@ function renderFleet(units,today){
     const u = units.find(x=>x && x.unit===id) || {};
     const card = document.createElement('article'); card.className='fleet-card';
     const h = document.createElement('h2'); h.textContent=id; card.appendChild(h);
-    const faults = Number.isInteger(u.openFaults) && u.openFaults>=0 ? u.openFaults + fleetAlerts.filter(a=>a.unit===id && a.kind==='expired').length : null;
+    const extra=fleetAlerts.filter(a=>a.unit===id && ['expired','stockout'].includes(a.kind)).length;
+    const faults=Number.isInteger(u.openFaults)&&u.openFaults>=0?u.openFaults+extra:extra>0?extra:null;
     const rows = [
       ['Viimeisin kalustotarkastus',fleetDate(u.lastInspection),fleetAge(u.lastInspection,today,false)],
       ['Viat / puutteet',faults===null?'–':String(faults),faults===null?'':faults>0?'fleet-fault':'fleet-clear'],
