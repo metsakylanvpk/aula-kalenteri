@@ -221,7 +221,7 @@
     <div style="text-align:center;background:#fff3b5;color:#795600;font-weight:700;padding:4px 8px;">TESTITIEDOT – ei tuotannon kalustotilanne</div>
     <div class="slide-body">
       <div id="fleet-grid" class="fleet-grid"></div>
-      <div id="fleet-alerts"><h3>Kaikkien yksiköiden viat, puutteet ja varastohälytykset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
+      <div id="fleet-alerts"><h3>Kaikkien yksiköiden viat, puutteet ja tarkastushälytykset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
     </div>
   </section>
 </div>
@@ -837,7 +837,7 @@ function renderFleetAlerts(){
   const body=document.querySelector('#slide-fleet .slide-body');
   const status=document.getElementById('fleet-status');
   const priority={issue:0,expired:1,stockout:1,stocklow:2,soon:2,periodiclate:1,periodicdue:2};
-  const sorted=fleetAlerts.slice().sort((a,b)=>(priority[a.kind]??3)-(priority[b.kind]??3)||String(a.unit).localeCompare(String(b.unit),'fi')||(a.days??0)-(b.days??0));
+  const sorted=fleetAlerts.slice().sort((a,b)=>String(a.unit).localeCompare(String(b.unit),'fi')||(priority[a.kind]??3)-(priority[b.kind]??3)||(a.days??0)-(b.days??0));
   function append(a,prev){
     if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);}
     const row=document.createElement('div');row.className='fleet-alert '+(['stockout','periodiclate'].includes(a.kind)?'expired':a.kind==='stocklow'?'soon':['issue','expired','soon'].includes(a.kind)?a.kind:'soon');
