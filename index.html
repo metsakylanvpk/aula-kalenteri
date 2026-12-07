@@ -157,6 +157,17 @@
 @media(max-width:850px){#slide-fleet .fleet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){#slide-fleet .fleet-grid{grid-template-columns:1fr}}
 </style>
+<style>
+#slide-fleet .fleet-grid{gap:7px;align-items:stretch}
+#slide-fleet .fleet-card{padding:7px 10px;min-width:0}
+#slide-fleet .fleet-card h2{margin:0 0 3px;overflow-wrap:anywhere;line-height:1.12}
+#slide-fleet .fleet-row{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:3px 0;line-height:1.15}
+#slide-fleet .fleet-row span{min-width:0;overflow-wrap:normal}
+#slide-fleet .fleet-row strong{flex-shrink:0}
+#slide-fleet .fleet-row strong[class^="fleet-age"]{padding:2px 4px}
+#slide-fleet #fleet-alerts{margin-top:5px}
+#slide-fleet #fleet-status{margin:4px 0 0}
+</style>
 </head>
 <body>
 
@@ -831,13 +842,13 @@ function fleetDate(value){
 }
 function fleetDays(date,today){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return NaN;return Math.round((Date.parse(date)-Date.parse(today))/86400000);}
 function fleetAge(date,today,mot){const d=fleetDays(date,today);return 'fleet-age-'+(!Number.isFinite(d)?'unknown':mot?(d<0?'expired':d<=30?'soon':'clear'):(d>0?'unknown':-d<=30?'clear':-d<=40?'soon':'expired'));}
-let fleetAlerts=[],fleetPage=0,fleetShown=false;
+let fleetAlerts=[],fleetPage=0,fleetShown=false,fleetOrder=[];
 function renderFleetAlerts(){
   const list=document.getElementById('fleet-alert-list'),page=document.getElementById('fleet-alert-page');
   const body=document.querySelector('#slide-fleet .slide-body');
   const status=document.getElementById('fleet-status');
   const priority={issue:0,expired:1,stockout:1,stocklow:2,soon:2,periodiclate:1,periodicdue:2};
-  const sorted=fleetAlerts.slice().sort((a,b)=>String(a.unit).localeCompare(String(b.unit),'fi')||(priority[a.kind]??3)-(priority[b.kind]??3)||(a.days??0)-(b.days??0));
+  const sorted=fleetAlerts.slice().sort((a,b)=>fleetOrder.indexOf(a.unit)-fleetOrder.indexOf(b.unit)||(priority[a.kind]??3)-(priority[b.kind]??3)||(a.days??0)-(b.days??0));
   function append(a,prev){
     if(a.unit!==prev){const head=document.createElement('div');head.className='fleet-alert-unit';head.textContent=a.unit;list.appendChild(head);}
     const row=document.createElement('div');row.className='fleet-alert '+(['stockout','periodiclate'].includes(a.kind)?'expired':a.kind==='stocklow'?'soon':['issue','expired','soon'].includes(a.kind)?a.kind:'soon');
@@ -865,6 +876,7 @@ function renderFleetAlerts(){
 function renderFleet(units,today){
   const grid = document.getElementById('fleet-grid');
   grid.replaceChildren();
+  fleetOrder=units.length?units.map(u=>u.unit):FLEET_UNITS.slice();
   const n=units.length||FLEET_UNITS.length;grid.style.gridTemplateColumns=`repeat(${Math.min(5,n<=5?n:Math.ceil(n/2))},minmax(0,1fr))`;
   (units.length?units.map(u=>u.unit):FLEET_UNITS).forEach(id=>{
     const u = units.find(x=>x && x.unit===id) || {};
