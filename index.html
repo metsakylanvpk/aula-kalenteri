@@ -946,6 +946,14 @@ async function init(){
   setInterval(loadTilannehuone, 5*60*1000);
 }
 init();
+
+// Lataa koko aulanaytto uudelleen tunnin valein.
+// Vaihtuva URL-parametri auttaa ohittamaan selaimen vanhan HTML-valimuistin.
+setTimeout(() => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('_reload', Date.now().toString());
+  window.location.replace(url.href);
+}, 60 * 60 * 1000);
 </script>
 </body>
 </html>
