@@ -29,7 +29,7 @@
     transition:opacity .35s ease, transform .35s ease;margin:var(--gap);
     -webkit-tap-highlight-color: transparent;
   }
-  #slide-fleet{grid-template-rows:var(--header-h) 26px minmax(0,1fr)}
+  #slide-fleet{grid-template-rows:var(--header-h) minmax(0,1fr)}
   .slide.active{opacity:1;pointer-events:auto;transform:scale(1)}
   .slide-header{
     display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.5rem;color:#fff;background:var(--accent);
@@ -229,7 +229,6 @@
   <!-- 4) KALUSTON TILANNE -->
   <section class="slide fleet" id="slide-fleet" aria-label="Kaluston tilanne">
     <div class="slide-header">Kaluston tilanne</div>
-    <div style="text-align:center;background:#fff3b5;color:#795600;font-weight:700;padding:4px 8px;">TESTITIEDOT – ei tuotannon kalustotilanne</div>
     <div class="slide-body">
       <div id="fleet-grid" class="fleet-grid"></div>
       <div id="fleet-alerts"><h3>Kaikkien yksiköiden viat, puutteet ja tarkastushälytykset</h3><div id="fleet-alert-list"></div><div id="fleet-alert-page"></div></div><div id="fleet-status" role="status">Ladataan kalustotietoja…</div>
@@ -830,7 +829,7 @@ async function loadTilannehuone(){
 }
 
 /* ===================== KALUSTON TILANNE ===================== */
-const FLEET_API = 'https://script.google.com/macros/s/AKfycbx8K9DRtte8LbPscaj1Hgu0RkiJq8v3-VLop8hh-IDiXQu-w2MMHu5NGKskVngbQNQc/exec';
+const FLEET_API = 'https://script.google.com/macros/s/AKfycbyvF1z9D8cJ0XcJmhpvIiItz_9TfwPp9Csxo9LEfVJYNP9VOS-Y1aPnLZu1TagDxhx1/exec';
 const FLEET_UNITS = ['KU471','KU473','KU477','TUKIOSASTO'];
 let fleetBusy = false;
 function fleetDate(value){
